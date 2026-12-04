@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo – Podcast widget</title>
+</head>
+<body style="font-family:Roboto,sans-serif;padding:2rem">
+  <h1>Página de prueba</h1>
+  <p>El reproductor aparece abajo a la derecha. Ábrelo para ver la lista de episodios.</p>
+
+  <!-- Instalación: una sola línea -->
+  <!-- Demo autónoma: no depende de CORS ni de una API externa. -->
+  <script
+    src="./podcast-widget.js"
+    data-no-fetch
+    data-start="maximized"
+    defer>
+  </script>
+  <script defer>
+    window.addEventListener("DOMContentLoaded", function () {
+      window.PodcastWidget.setEpisodes([{
+        id: 9,
+        title: "like job",
+        author: "Community member",
+        audio_url: "https://podcasts.fayettevillethepeoplevoice.com/media/02a3d5dc1ed441799e81502f85ada959.mp3",
+        cover_url: "https://podcasts.fayettevillethepeoplevoice.com/media/527fe216538546628edc5ccaca8ff28a.jpg"
+      }, {
+        id: 8,
+        title: "LIES PART 2",
+        author: "Community member",
+        audio_url: "https://podcasts.fayettevillethepeoplevoice.com/media/7c9a47e7a14e444486c24b4def60f54d.mp3",
+        cover_url: "https://fayettevillethepeoplevoice.com/static/media/posts/27c0c261cf5d42df92e0af7b99b1a8e5.png",
+        article: {
+          id: 39,
+          title: "Ginger Holloway: The Nurse Burning Medicaid and Betraying Patients"
+        }
+      }, {
+        id: 6,
+        title: "Who run the World",
+        author: "Community member",
+        audio_url: "https://podcasts.fayettevillethepeoplevoice.com/media/77f24a0b29e641a9bd69fbba9c9b8aa7.mp3",
+        cover_url: "https://podcasts.fayettevillethepeoplevoice.com/media/db6b56432cbe45478da4495d5a0ca833.jpg"
+      }, {
+        id: 3,
+        title: "LIES",
+        author: "Community member",
+        audio_url: "https://podcasts.fayettevillethepeoplevoice.com/media/8fde0c96459349169b34dd30794b752c.mp3",
+        cover_url: "https://fayettevillethepeoplevoice.com/static/media/posts/b54e3f59b5c849b98d272b16c08db36b.png",
+        article: {
+          id: 15,
+          title: "When a Doctor Lies to a Patient: The Moral Failure Behind the White Coat"
+        }
+      }]);
+    });
+  </script>
+
+</body>
+</html>
