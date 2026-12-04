@@ -3,7 +3,7 @@
  * Instalación: <script src="podcast-widget.js" defer></script>
  * Opciones (atributos data-* en el <script>):
  *   data-api          URL de la API (default: https://podcasts.fayettevillethepeoplevoice.com)
- *   data-article-url  Plantilla del artículo. {id} y {title}. Default: /blog/{id}
+ *   data-article-url  Plantilla del artículo. {id} y {title}. Default: /blog/{title}
  *   data-start        "minimized" (default) | "maximized"
  *   data-no-fetch     Si está presente, no llama a la API; la app móvil (WebView)
  *                     envía los episodios con window.PodcastWidget.setEpisodes([...])
@@ -20,7 +20,7 @@
   var script = document.currentScript;
   var cfg = {
     api: (script && script.dataset.api) || "https://podcasts.fayettevillethepeoplevoice.com",
-    articleUrl: (script && script.dataset.articleUrl) || "/blog/{id}",
+    articleUrl: (script && script.dataset.articleUrl) || "/blog/{title}",
     start: (script && script.dataset.start) || "minimized",
     noFetch: !!(script && script.hasAttribute("data-no-fetch")),
   };
@@ -108,7 +108,10 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
   function articleHref(a) {
     if (!a) return null;
     if (a.url) return a.url;
-    return cfg.articleUrl.replace("{id}", encodeURIComponent(a.id)).replace("{title}", encodeURIComponent(a.title || ""));
+    if (!a.id && !a.title) return null;
+    return cfg.articleUrl
+      .replace("{id}", encodeURIComponent(a.id == null ? "" : a.id))
+      .replace("{title}", encodeURIComponent(a.title || ""));
   }
   function sendToApp(msg) {
     var json = JSON.stringify(msg);
@@ -212,7 +215,14 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
   audio.addEventListener("loadedmetadata", progress);
   audio.addEventListener("play", function () { state.playing = true; render(); });
   audio.addEventListener("pause", function () { state.playing = false; render(); });
-  audio.addEventListener("ended", function () { load(state.i + 1, true); });
+  audio.addEventListener("ended", function () {
+    if (state.i + 1 < state.eps.length) {
+      load(state.i + 1, true);
+    } else {
+      state.playing = false;
+      render();
+    }
+  });
   audio.addEventListener("error", function () {
     state.error = "No se pudo reproducir este audio. Comprueba que la URL del archivo sea pública y válida.";
     render();
@@ -227,7 +237,10 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     if (cfg.noFetch) return;
     var eps = [];
     (function next(page) {
-      fetch(cfg.api.replace(/\/$/, "") + "/episodes?page=" + page)
+      fetch(cfg.api.replace(/\/$/, "") + "/episodes?page=" + encodeURIComponent(page), {
+        mode: "cors",
+        credentials: "omit"
+      })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (d) {
           var rows = Array.isArray(d) ? d : (d.data || d.episodes || []);
@@ -236,12 +249,15 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
           var nextPage = d.next_page || (d.links && d.links.next ? page + 1 : null);
           if (nextPage && page < 10) return next(nextPage);
           state.eps = eps;
-          if (eps.length) { audio.src = eps[0].audio_url; }
+          if (eps.length) audio.src = eps[0].audio_url;
           else state.error = "La API respondió, pero no encontré episodios con una URL de audio.";
           render();
         })
         .catch(function (err) {
-          state.error = "No se pudieron cargar los podcasts. Revisa la URL de la API, CORS y la conexión. (" + (err.message || "error de red") + ")";
+          var detail = err && err.message === "Failed to fetch"
+            ? "La API debe permitir CORS para este dominio."
+            : (err.message || "error de red");
+          state.error = "No se pudieron cargar los podcasts. Revisa la URL de la API, CORS y la conexión. (" + detail + ")";
           render();
         });
     })(1);
