@@ -102,14 +102,16 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
   function articleSlug(article) {
     if (article && article.slug) return String(article.slug).replace(/^\/+|\/+$/g, "");
     var title = String((article && article.title) || "").trim();
-    // Articles named "First Last: ..." use the site's author-based route: /blog/last-first-.
+    // Person-led articles use /blog/last-first-; other article URLs follow the
+    // full headline, preserving capitalization and encoding punctuation later.
     var match = title.match(/^([^:]+):/);
     if (match) {
-      var parts = match[1].trim().split(/\s+/);
-      if (parts.length >= 2) return parts[parts.length - 1] + "-" + parts.slice(0, -1).join("-") + "-";
+      var name = match[1].trim(), parts = name.split(/\s+/);
+      if (parts.length === 2 && !/\b(the|when|what|why|how|a|an|is|are|to|of|for|and)\b/i.test(name)) {
+        return (parts[1] + "-" + parts[0] + "-").toLowerCase();
+      }
     }
-    return title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return title.replace(/\s+/g, "-");
   }
   function authorFromArticleTitle(article) {
     var match = article && article.title && String(article.title).match(/^([^:]+):/);
