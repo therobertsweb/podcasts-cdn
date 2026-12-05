@@ -3,7 +3,7 @@
  * Instalación: <script src="podcast-widget.js" defer></script>
  * Opciones (atributos data-* en el <script>):
  *   data-api          URL de la API (default: https://podcasts.fayettevillethepeoplevoice.com)
- *   data-article-url  Plantilla del artículo. {id} y {title}. Default: /blog/{title}
+ *   data-article-url  Plantilla del artículo. {id}, {title} y {slug}. Default: /blog/{slug}
  *   data-start        "minimized" (default) | "maximized"
  *   data-no-fetch     Si está presente, no llama a la API; la app móvil (WebView)
  *                     envía los episodios con window.PodcastWidget.setEpisodes([...])
@@ -20,7 +20,7 @@
   var script = document.currentScript;
   var cfg = {
     api: (script && script.dataset.api) || "https://podcasts.fayettevillethepeoplevoice.com",
-    articleUrl: (script && script.dataset.articleUrl) || "/blog/{title}",
+    articleUrl: (script && script.dataset.articleUrl) || "https://fayettevillethepeoplevoice.com/blog/{slug}",
     start: (script && script.dataset.start) || "minimized",
     noFetch: !!(script && script.hasAttribute("data-no-fetch")),
   };
@@ -93,25 +93,54 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     return m + ":" + (s < 10 ? "0" : "") + s;
   }
   function cur() { return state.eps[state.i]; }
+  function asName(value) {
+    if (typeof value === "string") return value;
+    if (value && typeof value === "object") return value.name || value.full_name || value.username || "";
+    if (Array.isArray(value)) return value.map(asName).filter(Boolean).join(", ");
+    return "";
+  }
+  function articleSlug(article) {
+    if (article && article.slug) return String(article.slug).replace(/^\/+|\/+$/g, "");
+    var title = String((article && article.title) || "").trim();
+    // Articles named "First Last: ..." use the site's author-based route: /blog/last-first-.
+    var match = title.match(/^([^:]+):/);
+    if (match) {
+      var parts = match[1].trim().split(/\s+/);
+      if (parts.length >= 2) return parts[parts.length - 1] + "-" + parts.slice(0, -1).join("-") + "-";
+    }
+    return title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+  function authorFromArticleTitle(article) {
+    var match = article && article.title && String(article.title).match(/^([^:]+):/);
+    if (!match) return "";
+    var name = match[1].trim(), parts = name.split(/\s+/);
+    // Infer a byline only from a short, name-like prefix; article headlines can also contain colons.
+    if (parts.length < 2 || parts.length > 3 || /\b(the|when|what|why|how|a|an|is|are|to|of|for|and)\b/i.test(name)) return "";
+    return name;
+  }
   function normalizeEpisode(x) {
     if (!x || typeof x !== "object") return null;
     var audioUrl = x.audio_url || x.audioUrl || x.audio || x.mp3 || x.enclosure_url || x.media_url;
     if (!audioUrl) return null;
-    var article = x.article || x.related_article || null;
+    var article = x.article || x.related_article || x.relatedArticle || null;
+    var articleAuthor = article && (article.author || article.author_name || article.authorName || article.byline);
+    var titleAuthor = authorFromArticleTitle(article);
     return {
       id: x.id, title: x.title || x.name || "No title avaible",
-      author: x.author || x.artist || x.host || x.publisher || "",
+      author: asName(articleAuthor) || titleAuthor || asName(x.author || x.author_name || x.authorName || x.artist || x.host || x.publisher) || "",
       cover_url: x.cover_url || x.cover || x.image_url || x.image || x.artwork || "",
       audio_url: audioUrl, article: article && typeof article === "object" ? article : null
     };
   }
   function articleHref(a) {
     if (!a) return null;
-    if (a.url) return a.url;
+    if (a.url || a.link || a.href) return a.url || a.link || a.href;
     if (!a.id && !a.title) return null;
     return cfg.articleUrl
       .replace("{id}", encodeURIComponent(a.id == null ? "" : a.id))
-      .replace("{title}", encodeURIComponent(a.title || ""));
+      .replace("{title}", encodeURIComponent(a.title || ""))
+      .replace("{slug}", articleSlug(a).split("/").map(encodeURIComponent).join("/"));
   }
   function sendToApp(msg) {
     var json = JSON.stringify(msg);
