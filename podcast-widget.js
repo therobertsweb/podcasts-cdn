@@ -99,7 +99,7 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     if (!audioUrl) return null;
     var article = x.article || x.related_article || null;
     return {
-      id: x.id, title: x.title || x.name || "Podcast sin título",
+      id: x.id, title: x.title || x.name || "No title avaible",
       author: x.author || x.artist || x.host || x.publisher || "",
       cover_url: x.cover_url || x.cover || x.image_url || x.image || x.artwork || "",
       audio_url: audioUrl, article: article && typeof article === "object" ? article : null
@@ -142,12 +142,12 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     if (state.mode === "closed") { root.innerHTML = "<style>" + CSS + "</style>"; return; }
     var body;
     if (!e) {
-      body = '<div class="card full"><div class="msg">' + (state.error || "Cargando…") + "</div></div>";
+      body = '<div class="card full"><div class="msg">' + (state.error || "Loging…") + "</div></div>";
     } else if (state.mode === "minimized") {
       body = '<div class="card mini">' +
         '<img src="' + esc(e.cover_url) + '" alt="">' +
-        '<div class="meta" data-a="max"><div class="tag">' + (state.i === 0 ? "Último podcast" : "Podcast") + '</div><div class="title">' + esc(e.title) + "</div></div>" +
-        '<button class="ico play" data-a="toggle" aria-label="Reproducir/Pausar">' + (state.playing ? "❚❚" : "▶") + "</button>" +
+        '<div class="meta" data-a="max"><div class="tag">' + (state.i === 0 ? "Last podcast" : "Podcast") + '</div><div class="title">' + esc(e.title) + "</div></div>" +
+        '<button class="ico play" data-a="toggle" aria-label="Play/Pause">' + (state.playing ? "❚❚" : "▶") + "</button>" +
         '<button class="ico" data-a="max" aria-label="Maximizar">⤢</button>' +
         '<button class="ico" data-a="close" aria-label="Cerrar">✕</button>' +
         '<div class="bar" data-a="seek"><i></i></div></div>';
