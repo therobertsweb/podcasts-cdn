@@ -135,7 +135,14 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
   }
   function articleHref(a) {
     if (!a) return null;
-    if (a.url || a.link || a.href) return a.url || a.link || a.href;
+    var suppliedUrl = a.url || a.link || a.href;
+    if (suppliedUrl) {
+      // The podcast API returns the news API slug (for example "holloway-ginger-").
+      // Turn slugs into the site's real article route while preserving full URLs and paths.
+      if (/^https?:\/\//i.test(suppliedUrl) || suppliedUrl.indexOf("//") === 0) return suppliedUrl;
+      if (suppliedUrl.charAt(0) === "/") return "https://fayettevillethepeoplevoice.com" + suppliedUrl;
+      return "https://fayettevillethepeoplevoice.com/blog/" + suppliedUrl.split("/").map(encodeURIComponent).join("/");
+    }
     if (!a.id && !a.title) return null;
     return cfg.articleUrl
       .replace("{id}", encodeURIComponent(a.id == null ? "" : a.id))
