@@ -17,6 +17,11 @@
  */
 (function () {
   "use strict";
+  // A client-side router may execute this script again after navigation.
+  if (window.PodcastWidget && window.PodcastWidget.mount) {
+    window.PodcastWidget.mount();
+    return;
+  }
   var script = document.currentScript;
   var cfg = {
     api: (script && script.dataset.api) || "https://podcasts.fayettevillethepeoplevoice.com",
@@ -95,6 +100,46 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
   var state = { eps: [], i: 0, mode: savedMode(), playing: false };
   var audio = new Audio();
   audio.preload = "none";
+  var playbackKey = "the-people-voice:podcast-widget:playback:" + cfg.api;
+  var pendingRestore = null;
+  var lastSaved = 0;
+  var savedPlayback = null;
+  try { savedPlayback = JSON.parse(window.sessionStorage.getItem(playbackKey)); } catch (err) {}
+
+  function persistPlayback() {
+    var e = cur();
+    if (!e) return;
+    var snapshot = pendingRestore || {
+      time: isFinite(audio.currentTime) ? audio.currentTime : 0,
+      playing: !audio.paused && !audio.ended
+    };
+    try {
+      window.sessionStorage.setItem(playbackKey, JSON.stringify({
+        id: e.id, audio_url: e.audio_url, time: snapshot.time,
+        playing: snapshot.playing, rate: audio.playbackRate,
+        volume: audio.volume, muted: audio.muted
+      }));
+    } catch (err) {}
+  }
+  function play() {
+    var result = audio.play();
+    if (result && result.catch) result.catch(function () {
+      state.playing = false;
+      persistPlayback();
+      render();
+    });
+  }
+  function sameEpisode(a, b) {
+    return a && b && ((a.id != null && b.id != null && String(a.id) === String(b.id)) || a.audio_url === b.audio_url);
+  }
+  function restorePlayback() {
+    if (!pendingRestore) return;
+    var snapshot = pendingRestore;
+    pendingRestore = null;
+    audio.currentTime = Math.min(snapshot.time, isFinite(audio.duration) ? audio.duration : snapshot.time);
+    if (snapshot.playing && state.mode !== "closed") play();
+    progress();
+  }
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -177,13 +222,36 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     return false;
   }
   function setEpisodes(list) {
-    state.eps = (Array.isArray(list) ? list : []).map(normalizeEpisode).filter(Boolean);
-    state.i = 0;
-    state.error = false;
-    if (state.eps.length) audio.src = state.eps[0].audio_url;
+    var previous = cur();
+    var episodes = (Array.isArray(list) ? list : []).map(normalizeEpisode).filter(Boolean);
+    // An empty refresh must not interrupt an episode already playing.
+    if (previous && !episodes.some(function (e) { return sameEpisode(e, previous); })) episodes.push(previous);
+    state.eps = episodes;
+    var target = previous || savedPlayback;
+    var index = episodes.findIndex(function (e) { return sameEpisode(e, target); });
+    state.i = index < 0 ? 0 : index;
+    state.error = episodes.length ? false : "La API respondió, pero no encontré episodios con una URL de audio.";
+    var e = cur();
+    if (e && !(previous && sameEpisode(previous, e))) {
+      if (index >= 0 && savedPlayback) {
+        pendingRestore = {
+          time: Math.max(0, Number(savedPlayback.time) || 0),
+          playing: savedPlayback.playing === true
+        };
+        if (savedPlayback.rate > 0 && isFinite(savedPlayback.rate)) audio.playbackRate = savedPlayback.rate;
+        if (savedPlayback.volume >= 0 && savedPlayback.volume <= 1) audio.volume = savedPlayback.volume;
+        audio.muted = savedPlayback.muted === true;
+        audio.preload = "metadata";
+      }
+      audio.src = e.audio_url;
+    }
+    if (e) savedPlayback = null;
     render();
   }
-  window.PodcastWidget = { setEpisodes: setEpisodes };
+  function mount() {
+    if (document.body && !host.isConnected) document.body.appendChild(host);
+  }
+  window.PodcastWidget = { setEpisodes: setEpisodes, mount: mount };
   function syncTheme() {
     var d = document.documentElement.getAttribute("data-bs-theme") === "dark";
     host.classList.toggle("dark", d);
@@ -242,9 +310,13 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
 
   function load(n, autoplay) {
     if (n < 0 || n >= state.eps.length) return;
+    if (n === state.i) { if (autoplay) play(); return; }
+    pendingRestore = null;
     state.i = n;
+    state.playing = false;
     audio.src = cur().audio_url;
-    if (autoplay) audio.play().catch(function () {});
+    persistPlayback();
+    if (autoplay) play();
     render();
   }
 
@@ -252,10 +324,10 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     var t = ev.target.closest("[data-a]");
     if (!t) return;
     var a = t.dataset.a;
-    if (a === "toggle") { audio.paused ? audio.play().catch(function () {}) : audio.pause(); }
+    if (a === "toggle") { audio.paused ? play() : audio.pause(); }
     else if (a === "max") setMode("maximized");
     else if (a === "min") setMode("minimized");
-    else if (a === "close") { audio.pause(); setMode("closed"); }
+    else if (a === "close") { pendingRestore = null; audio.pause(); persistPlayback(); setMode("closed"); }
     else if (a === "next") load(state.i + 1, true);
     else if (a === "prev") load(state.i - 1, true);
     else if (a === "pick") load(+t.dataset.n, true);
@@ -269,11 +341,22 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     }
   });
 
-  audio.addEventListener("timeupdate", progress);
-  audio.addEventListener("loadedmetadata", progress);
-  audio.addEventListener("play", function () { state.playing = true; render(); });
-  audio.addEventListener("pause", function () { state.playing = false; render(); });
+  audio.addEventListener("timeupdate", function () {
+    progress();
+    if (Date.now() - lastSaved > 1000) { persistPlayback(); lastSaved = Date.now(); }
+  });
+  audio.addEventListener("loadedmetadata", function () { restorePlayback(); progress(); });
+  audio.addEventListener("play", function () { state.playing = true; persistPlayback(); render(); });
+  audio.addEventListener("pause", function () { state.playing = false; persistPlayback(); render(); });
+  ["seeked", "ratechange", "volumechange"].forEach(function (event) {
+    audio.addEventListener(event, persistPlayback);
+  });
+  window.addEventListener("pagehide", persistPlayback);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") persistPlayback();
+  });
   audio.addEventListener("ended", function () {
+    persistPlayback();
     if (state.i + 1 < state.eps.length) {
       load(state.i + 1, true);
     } else {
@@ -287,7 +370,8 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
   });
 
   function init() {
-    document.body.appendChild(host);
+    mount();
+    new MutationObserver(mount).observe(document.documentElement, { childList: true, subtree: true });
     syncTheme();
     new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
     render();
@@ -305,10 +389,7 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
           eps = eps.concat(rows.map(normalizeEpisode).filter(Boolean));
           var nextPage = d.next_page || (d.links && d.links.next ? page + 1 : null);
           if (nextPage && page < 10) return next(nextPage);
-          state.eps = eps;
-          if (eps.length) audio.src = eps[0].audio_url;
-          else state.error = "La API respondió, pero no encontré episodios con una URL de audio.";
-          render();
+          setEpisodes(eps);
         })
         .catch(function (err) {
           var detail = err && err.message === "Failed to fetch"
