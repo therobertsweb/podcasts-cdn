@@ -4,7 +4,7 @@
  * Opciones (atributos data-* en el <script>):
  *   data-api          URL de la API (default: https://podcasts.fayettevillethepeoplevoice.com)
  *   data-article-url  Plantilla del artículo. {id}, {title} y {slug}. Default: /blog/{slug}
- *   data-start        "minimized" (default) | "maximized"
+ *   data-start        "minimized" (default) | "maximized"; solo se usa hasta que el usuario cambie el estado
  *   data-no-fetch     Si está presente, no llama a la API; la app móvil (WebView)
  *                     envía los episodios con window.PodcastWidget.setEpisodes([...])
  *
@@ -76,9 +76,23 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
 @media(max-width:480px){.wrap{right:10px;bottom:10px}}
 `;
 
+  var modeKey = "the-people-voice:podcast-widget:mode";
+  function savedMode() {
+    try {
+      var mode = window.localStorage.getItem(modeKey);
+      if (mode === "minimized" || mode === "maximized" || mode === "closed") return mode;
+    } catch (err) {}
+    return cfg.start === "maximized" ? "maximized" : "minimized";
+  }
+  function setMode(mode) {
+    state.mode = mode;
+    try { window.localStorage.setItem(modeKey, mode); } catch (err) {}
+    render();
+  }
+
   var host = document.createElement("div");
   var root = host.attachShadow({ mode: "open" });
-  var state = { eps: [], i: 0, mode: cfg.start, playing: false };
+  var state = { eps: [], i: 0, mode: savedMode(), playing: false };
   var audio = new Audio();
   audio.preload = "none";
 
@@ -179,7 +193,13 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     var e = cur();
     if (state.mode === "closed") { root.innerHTML = "<style>" + CSS + "</style>"; return; }
     var body;
-    if (!e) {
+    if (!e && state.mode === "minimized") {
+      body = '<div class="card mini">' +
+        '<div class="meta" data-a="max"><div class="tag">Podcast</div><div class="title">' +
+        esc(state.error || "Cargando…") + '</div></div>' +
+        '<button class="ico" data-a="max" aria-label="Maximizar">⤢</button>' +
+        '<button class="ico" data-a="close" aria-label="Cerrar">✕</button></div>';
+    } else if (!e) {
       body = '<div class="card full"><div class="msg">' + (state.error || "Loging…") + "</div></div>";
     } else if (state.mode === "minimized") {
       body = '<div class="card mini">' +
@@ -233,9 +253,9 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     if (!t) return;
     var a = t.dataset.a;
     if (a === "toggle") { audio.paused ? audio.play().catch(function () {}) : audio.pause(); }
-    else if (a === "max") { state.mode = "maximized"; render(); }
-    else if (a === "min") { state.mode = "minimized"; render(); }
-    else if (a === "close") { audio.pause(); state.mode = "closed"; render(); }
+    else if (a === "max") setMode("maximized");
+    else if (a === "min") setMode("minimized");
+    else if (a === "close") { audio.pause(); setMode("closed"); }
     else if (a === "next") load(state.i + 1, true);
     else if (a === "prev") load(state.i - 1, true);
     else if (a === "pick") load(+t.dataset.n, true);
@@ -270,7 +290,6 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     document.body.appendChild(host);
     syncTheme();
     new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
-    state.mode = cfg.start === "maximized" ? "maximized" : "minimized";
     render();
     if (cfg.noFetch) return;
     var eps = [];
