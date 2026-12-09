@@ -264,7 +264,7 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     if (!e && state.mode === "minimized") {
       body = '<div class="card mini">' +
         '<div class="meta" data-a="max"><div class="tag">Podcast</div><div class="title">' +
-        esc(state.error || "Cargando…") + '</div></div>' +
+        esc(state.error || "Loging…") + '</div></div>' +
         '<button class="ico" data-a="max" aria-label="Maximizar">⤢</button>' +
         '<button class="ico" data-a="close" aria-label="Cerrar">✕</button></div>';
     } else if (!e) {
@@ -290,7 +290,7 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
         '<div class="ctrl"><button class="ico" data-a="prev" aria-label="Anterior">⏮</button>' +
         '<button class="ico play" data-a="toggle" aria-label="Reproducir/Pausar">' + (state.playing ? "❚❚" : "▶") + "</button>" +
         '<button class="ico" data-a="next" aria-label="Siguiente">⏭</button></div>' +
-        (href ? '<a class="art" data-a="article" href="' + esc(href) + '">📰 Leer artículo relacionado</a>' : "") + "</div>" +
+        (href ? '<a class="art" data-a="article" href="' + esc(href) + '">📰 Read related article</a>' : "") + "</div>" +
         '<div class="list">' + state.eps.map(function (x, n) {
           return '<button class="row' + (n === state.i ? " on" : "") + '" data-a="pick" data-n="' + n + '">' +
             '<img src="' + esc(x.cover_url) + '" alt=""><span>' + esc(x.title) + "<small>" + esc(x.author) + "</small></span></button>";
@@ -365,7 +365,7 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     }
   });
   audio.addEventListener("error", function () {
-    state.error = "No se pudo reproducir este audio. Comprueba que la URL del archivo sea pública y válida.";
+    state.error = "This audio could not be played. Check that the URL of the file is public and valid.";
     render();
   });
 
@@ -385,7 +385,7 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (d) {
           var rows = Array.isArray(d) ? d : (d.data || d.episodes || []);
-          if (!Array.isArray(rows)) throw new Error("formato de respuesta no reconocido");
+          if (!Array.isArray(rows)) throw new Error("unrecognized response format");
           eps = eps.concat(rows.map(normalizeEpisode).filter(Boolean));
           var nextPage = d.next_page || (d.links && d.links.next ? page + 1 : null);
           if (nextPage && page < 10) return next(nextPage);
@@ -395,7 +395,7 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
           var detail = err && err.message === "Failed to fetch"
             ? "La API debe permitir CORS para este dominio."
             : (err.message || "error de red");
-          state.error = "No se pudieron cargar los podcasts. Revisa la URL de la API, CORS y la conexión. (" + detail + ")";
+          state.error = "The podcasts could not be uploaded. Check the API, CORS and connection URL. (" + detail + ")";
           render();
         });
     })(1);
