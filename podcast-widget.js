@@ -172,6 +172,13 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
     }
     return title.replace(/\s+/g, "-");
   }
+  // These articles have opaque, CMS-generated slugs. The episodes API currently
+  // supplies only their IDs and titles, so their URLs cannot be inferred from a headline.
+  // Explicit URLs or slugs from the API take precedence over this compatibility map.
+  var articleSlugsById = {
+    "3629": "mobile-f6aa2176a620f79a6fa6b6a89e821e97",
+    "3223": "mobile-5f97d76264eea30bae68aadaa5aafe94"
+  };
   function authorFromArticleTitle(article) {
     var match = article && article.title && String(article.title).match(/^([^:]+):/);
     if (!match) return "";
@@ -204,11 +211,12 @@ h2,h3,.title{font-family:Montserrat,sans-serif;color:var(--heading);margin:0}
       if (suppliedUrl.charAt(0) === "/") return "https://fayettevillethepeoplevoice.com" + suppliedUrl;
       return "https://fayettevillethepeoplevoice.com/blog/" + suppliedUrl.split("/").map(encodeURIComponent).join("/");
     }
-    if (!a.id && !a.title) return null;
+    if (!a.id && !a.title && !a.slug) return null;
+    var slug = a.slug ? articleSlug(a) : (articleSlugsById[a.id] || articleSlug(a));
     return cfg.articleUrl
       .replace("{id}", encodeURIComponent(a.id == null ? "" : a.id))
       .replace("{title}", encodeURIComponent(a.title || ""))
-      .replace("{slug}", articleSlug(a).split("/").map(encodeURIComponent).join("/"));
+      .replace("{slug}", slug.split("/").map(encodeURIComponent).join("/"));
   }
   function sendToApp(msg) {
     var json = JSON.stringify(msg);
